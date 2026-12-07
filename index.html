@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>LUCID PROTOCOL : 覚醒の夢界 - VR明晰夢体験</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020208;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", Meiryo, sans-serif;
+            color: #ffffff;
+        }
+        #webgl-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* HUD overlay */
+        #hud-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 24px;
+            transition: opacity 0.5s ease;
+        }
+
+        .hud-glass {
+            background: rgba(10, 15, 30, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(130, 180, 255, 0.25);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 12, 36, 0.5), inset 0 0 16px rgba(100, 200, 255, 0.1);
+            pointer-events: auto;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+        }
+        .title-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .logo-icon {
+            width: 38px;
+            height: 38px;
+            background: radial-gradient(circle, #6ee7b7, #3b82f6, #9333ea);
+            border-radius: 50%;
+            box-shadow: 0 0 20px #60a5fa;
+            animation: pulse-glow 3s infinite alternate;
+        }
+        @keyframes pulse-glow {
+            0% { transform: scale(0.95); box-shadow: 0 0 15px rgba(96, 165, 250, 0.5); }
+            100% { transform: scale(1.05); box-shadow: 0 0 28px rgba(167, 139, 250, 0.9); }
+        }
+        .title-text h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, #a7f3d0, #93c5fd, #e9d5ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .title-text p {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            letter-spacing: 1px;
+        }
+
+        /* Lucidity Meter */
+        .lucidity-box {
+            padding: 12px 20px;
+            min-width: 280px;
+            text-align: center;
+        }
+        .lucidity-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+            letter-spacing: 1px;
+        }
+        .lucidity-bar-bg {
+            width: 100%;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            overflow: hidden;
+            position: relative;
+        }
+        .lucidity-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #38bdf8, #818cf8, #c084fc, #f472b6);
+            border-radius: 6px;
+            box-shadow: 0 0 12px #818cf8;
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Center Notification */
+        .center-notification {
+            position: absolute;
+            top: 30%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+            width: 80%;
+            max-width: 600px;
+            transition: all 0.5s ease;
+        }
+        .center-notification h2 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            letter-spacing: 3px;
+            text-shadow: 0 0 25px rgba(129, 140, 248, 0.9);
+            margin-bottom: 8px;
+            color: #ffffff;
+        }
+        .center-notification p {
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            line-height: 1.6;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+        }
+        .reality-prompt {
+            margin-top: 14px;
+            display: inline-block;
+            background: rgba(99, 102, 241, 0.35);
+            border: 1px solid rgba(165, 180, 252, 0.5);
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            color: #e0e7ff;
+            animation: bounce-gentle 2s infinite ease-in-out;
+        }
+        @keyframes bounce-gentle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        /* Bottom Controls / Mode Bar */
+        .bottom-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            width: 100%;
+            gap: 20px;
+        }
+        .powers-toolbar {
+            display: flex;
+            gap: 10px;
+            padding: 10px 16px;
+        }
+        .power-btn {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            color: #cbd5e1;
+            padding: 10px 16px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.25s ease;
+        }
+        .power-btn:hover {
+            background: rgba(99, 102, 241, 0.4);
+            border-color: rgba(165, 180, 252, 0.6);
+            color: #ffffff;
+            transform: translateY(-2px);
+        }
+        .power-btn.active {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.8), rgba(168, 85, 247, 0.8));
+            border-color: #a855f7;
+            color: #ffffff;
+            box-shadow: 0 0 16px rgba(168, 85, 247, 0.6);
+        }
+        .key-badge {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 6px;
+            padding: 2px 6px;
+            font-size: 0.7rem;
+            font-family: monospace;
+        }
+
+        .guide-box {
+            padding: 14px 20px;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            max-width: 380px;
+            line-height: 1.5;
+        }
+        .guide-box strong {
+            color: #f1f5f9;
+        }
+
+        /* Reticle for non-VR mouse */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 10px;
+            height: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 5;
+            transition: all 0.2s;
+        }
+        #crosshair.targeted {
+            width: 28px;
+            height: 28px;
+            border-color: #a855f7;
+            background: rgba(168, 85, 247, 0.25);
+            box-shadow: 0 0 16px #a855f7;
+        }
+
+        /* Start Modal */
+        #start-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            padding: 24px;
+            text-align: center;
+        }
+        .start-modal {
+            max-width: 600px;
+            padding: 40px;
+            border-radius: 24px;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(20px);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+        }
+        .start-modal h1 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            margin-bottom: 12px;
+            background: linear-gradient(135deg, #38bdf8, #818cf8, #e879f9);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .start-modal p {
+            color: #94a3b8;
+            font-size: 1rem;
+            line-height: 1.7;
+            margin-bottom: 24px;
+        }
+        .start-btn {
+            background: linear-gradient(135deg, #6366f1, #a855f7);
+            border: none;
+            color: #ffffff;
+            font-size: 1.15rem;
+            font-weight: 700;
+            padding: 16px 48px;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 0 30px rgba(129, 140, 248, 0.6);
+            transition: all 0.3s ease;
+        }
+        .start-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 45px rgba(168, 85, 247, 0.9);
+        }
+        .device-info {
+            margin-top: 24px;
+            font-size: 0.85rem;
+            color: #64748b;
+        }
+
+        /* VR Button Customization */
+        #VRButton {
+            position: absolute !important;
+            bottom: 24px !important;
+            right: 24px !important;
+            border-radius: 16px !important;
+            border: 1px solid rgba(165, 180, 252, 0.5) !important;
+            background: rgba(99, 102, 241, 0.8) !important;
+            color: #fff !important;
+            font-family: inherit !important;
+            font-weight: 700 !important;
+            padding: 14px 28px !important;
+            box-shadow: 0 0 25px rgba(99, 102, 241, 0.5) !important;
+            transition: all 0.3s ease !important;
+            z-index: 1000 !important;
+        }
+        #VRButton:hover {
+            background: rgba(168, 85, 247, 0.9) !important;
+            transform: scale(1.05);
+            box-shadow: 0 0 35px rgba(168, 85, 247, 0.8) !important;
+        }
+    </style>
+    <!-- Three.js and dependencies via CDN -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="crosshair"></div>
+
+    <!-- HUD Overlay -->
+    <div id="hud-container">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div class="title-group">
+                <div class="logo-icon"></div>
+                <div class="title-text">
+                    <h1>LUCID REALITY VR</h1>
+                    <p>明晰夢・現実改変シミュレーター</p>
+                </div>
+            </div>
+
+            <!-- Lucidity Meter -->
+            <div class="hud-glass lucidity-box">
+                <div class="lucidity-header">
+                    <span id="lucid-status-text">意識状態: 浅い夢 (Unconscious)</span>
+                    <span id="lucid-percentage">0%</span>
+                </div>
+                <div class="lucidity-bar-bg">
+                    <div class="lucidity-bar-fill" id="lucidity-bar"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Notification -->
+        <div class="center-notification" id="center-message">
+            <h2 id="msg-title">あなたは夢を見ています</h2>
+            <p id="msg-desc">ここは無意識の狭間。日常のようでいて、どこか狂っています。</p>
+            <div class="reality-prompt" id="msg-prompt">💡 [C]キー または 手を顔の前に掲げて「現実確認（リアリティチェック）」をせよ</div>
+        </div>
+
+        <!-- Bottom Bar -->
+        <div class="bottom-bar">
+            <!-- Powers Toolbar -->
+            <div class="hud-glass powers-toolbar" id="powers-toolbar">
+                <button class="power-btn active" id="btn-power-fly" data-power="fly">
+                    <span class="key-badge">1</span> 🕊️ 浮遊飛行
+                </button>
+                <button class="power-btn" id="btn-power-telekinesis" data-power="telekinesis">
+                    <span class="key-badge">2</span> 🌀 念力・現実改変
+                </button>
+                <button class="power-btn" id="btn-power-genesis" data-power="genesis">
+                    <span class="key-badge">3</span> ✨ 夢の創造
+                </button>
+                <button class="power-btn" id="btn-power-shift" data-power="shift">
+                    <span class="key-badge">4</span> 🌌 世界変容
+                </button>
+                <button class="power-btn" id="btn-power-time" data-power="time">
+                    <span class="key-badge">F</span> ⏱️ 時間停止
+                </button>
+            </div>
+
+            <!-- Controls Guide -->
+            <div class="hud-glass guide-box">
+                <strong>【操作方法】</strong><br>
+                ・<strong>移動</strong>: [W][A][S][D] / [Space]上昇 / [Shift]加速<br>
+                ・<strong>視点</strong>: マウスドラッグ（画面クリックで視点ロック）<br>
+                ・<strong>現実確認</strong>: [C]キー長押し（手を見る）<br>
+                ・<strong>アクション</strong>: 左クリック（念力・物体投擲・創造）<br>
+                ・<strong>VRモード</strong>: 右下の「ENTER VR」ボタンを押す
+            </div>
+        </div>
+    </div>
+
+    <!-- Start Overlay Screen -->
+    <div id="start-overlay">
+        <div class="start-modal">
+            <h1>LUCID REALITY</h1>
+            <p>
+                ようこそ、意識の最深部へ。<br>
+                あなたは今から「明晰夢（夢の中で夢であると自覚すること）」を体験します。<br>
+                リアリティチェックを行い、夢の世界の支配者となって空を飛び、物質を生み出し、物理法則を書き換えてください。
+            </p>
+            <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+                <button class="start-btn" id="btn-dive">夢へダイブする（音声を有効化）</button>
+                <button class="start-btn" id="btn-c2-dive" style="background: linear-gradient(135deg, #059669, #0284c7); font-size: 0.95rem; padding: 14px 28px;">⚡ C2テスト（覚醒状態から即開始）</button>
+            </div>
+            <div class="device-info">
+                🎧 ヘッドフォン推奨 | 🥽 Meta Quest / WebXR対応 | 💻 PC単体でもフル体験可能<br>
+                💡 [K]キーでいつでも覚醒状態（C2モード）へショートカット可能
+            </div>
+        </div>
+    </div>
+
+    <!-- Three.js Canvas -->
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- Main Logic -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { VRButton } from 'three/addons/webxr/VRButton.js';
+        import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+
+        /* -------------------------------------------------------------
+         * 1. PROCHEDURAL AUDIO ENGINE (Web Audio API)
+         * ------------------------------------------------------------- */
+        class DreamAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.isInitialized = false;
+                this.masterGain = null;
+                this.ambientGain = null;
+                this.windGain = null;
+                this.windFilter = null;
+                this.droneOscillators = [];
+            }
+
+            init() {
+                if (this.isInitialized) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.setValueAtTime(0.7, this.ctx.currentTime);
+                this.masterGain.connect(this.ctx.destination);
+
+                // Wind sound for flight
+                this.initWindNoise();
+                // Drone harmony
+                this.startAmbientDrone();
+
+                this.isInitialized = true;
+            }
+
+            initWindNoise() {
+                const bufferSize = this.ctx.sampleRate * 2;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * 0.5;
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                noise.loop = true;
+
+                this.windFilter = this.ctx.createBiquadFilter();
+                this.windFilter.type = 'bandpass';
+                this.windFilter.frequency.setValueAtTime(400, this.ctx.currentTime);
+                this.windFilter.Q.setValueAtTime(3.0, this.ctx.currentTime);
+
+                this.windGain = this.ctx.createGain();
+                this.windGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
+
+                noise.connect(this.windFilter);
+                this.windFilter.connect(this.windGain);
+                this.windGain.connect(this.masterGain);
+                noise.start();
+            }
+
+            setFlightSpeed(speedRatio) {
+                if (!this.windGain || !this.windFilter) return;
+                const targetGain = Math.min(0.4, speedRatio * 0.35);
+                const targetFreq = 200 + speedRatio * 1800;
+                const now = this.ctx.currentTime;
+                this.windGain.gain.setTargetAtTime(targetGain, now, 0.1);
+                this.windFilter.frequency.setTargetAtTime(targetFreq, now, 0.1);
+            }
+
+            playHeartbeat() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(85, now);
+                osc.frequency.exponentialRampToValueAtTime(35, now + 0.25);
+
+                gain.gain.setValueAtTime(0.6, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+
+            playRealityCheckSound() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                // Harmonic shimmering bell
+                const freqs = [528, 792, 1056, 1584];
+                freqs.forEach((f, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f + (Math.random() * 4 - 2), now);
+
+                    gain.gain.setValueAtTime(0.15 / (idx + 1), now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.5);
+
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now);
+                    osc.stop(now + 2.6);
+                });
+            }
+
+            playAwakeningBlast() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                // Sub bass drop
+                const sub = this.ctx.createOscillator();
+                const subGain = this.ctx.createGain();
+                sub.type = 'sine';
+                sub.frequency.setValueAtTime(150, now);
+                sub.frequency.exponentialRampToValueAtTime(28, now + 3.0);
+                subGain.gain.setValueAtTime(0.9, now);
+                subGain.gain.exponentialRampToValueAtTime(0.001, now + 3.5);
+                sub.connect(subGain);
+                subGain.connect(this.masterGain);
+                sub.start(now);
+                sub.stop(now + 3.6);
+
+                // Ethereal chord (Fmaj9: F3, C4, E4, G4, A4)
+                const chord = [174.61, 261.63, 329.63, 392.00, 440.00, 659.25];
+                chord.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(0.18, now + 0.8 + idx * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 5.5);
+
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now);
+                    osc.stop(now + 6.0);
+                });
+            }
+
+            playChime(pitchScale = 1.0) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const pentatonic = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 659.25];
+                const baseFreq = pentatonic[Math.floor(Math.random() * pentatonic.length)] * pitchScale;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(baseFreq, now);
+
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
+
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 1.3);
+            }
+
+            playTelekinesisSound(active) {
+                if (!this.ctx) return;
+                if (active) {
+                    if (this.teleOsc) return;
+                    this.teleOsc = this.ctx.createOscillator();
+                    this.teleGain = this.ctx.createGain();
+                    this.teleOsc.type = 'sawtooth';
+                    this.teleOsc.frequency.setValueAtTime(110, this.ctx.currentTime);
+                    
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(400, this.ctx.currentTime);
+
+                    this.teleGain.gain.setValueAtTime(0.01, this.ctx.currentTime);
+                    this.teleGain.gain.linearRampToValueAtTime(0.12, this.ctx.currentTime + 0.3);
+
+                    this.teleOsc.connect(filter);
+                    filter.connect(this.teleGain);
+                    this.teleGain.connect(this.masterGain);
+                    this.teleOsc.start();
+                } else if (this.teleOsc) {
+                    const now = this.ctx.currentTime;
+                    this.teleGain.gain.linearRampToValueAtTime(0.001, now + 0.2);
+                    setTimeout(() => {
+                        if (this.teleOsc) {
+                            this.teleOsc.stop();
+                            this.teleOsc.disconnect();
+                            this.teleOsc = null;
+                        }
+                    }, 250);
+                }
+            }
+
+            startAmbientDrone() {
+                const now = this.ctx.currentTime;
+                // Binaural Theta Drone (approx 108Hz and 114Hz -> 6Hz theta brainwave)
+                const freqs = [108, 114, 216, 324];
+                freqs.forEach(f => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, now);
+                    gain.gain.setValueAtTime(0.025, now);
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start();
+                    this.droneOscillators.push({ osc, gain });
+                });
+            }
+        }
+
+        /* -------------------------------------------------------------
+         * 2. MAIN 3D APPLICATION & WEBXR
+         * ------------------------------------------------------------- */
+        const audio = new DreamAudioEngine();
+
+        // Scene, Camera, Renderer
+        const canvas = document.getElementById('webgl-canvas');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050818, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 1.6, 3);
+
+        const renderer = new THREE.WebGLRenderer({
+            canvas: canvas,
+            antialias: true,
+            alpha: false,
+            powerPreference: "high-performance"
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        renderer.xr.enabled = true;
+
+        // Add VR Button
+        document.body.appendChild(VRButton.createButton(renderer));
+
+        // Player Rig (for WebXR local-floor movement and smooth locomotion)
+        const playerRig = new THREE.Group();
+        playerRig.add(camera);
+        scene.add(playerRig);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x4338ca, 0.8);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xa78bfa, 1.5);
+        dirLight.position.set(20, 40, 20);
+        scene.add(dirLight);
+
+        const pointLight = new THREE.PointLight(0x38bdf8, 2, 50);
+        pointLight.position.set(0, 5, 0);
+        scene.add(pointLight);
+
+        /* -------------------------------------------------------------
+         * 3. GAME STATE & VARIABLES
+         * ------------------------------------------------------------- */
+        const STATE = {
+            isStarted: false,
+            isAwakened: false,
+            lucidity: 0, // 0 to 100
+            currentPower: 'fly', // 'fly', 'telekinesis', 'genesis', 'shift'
+            isRealityChecking: false,
+            timeFrozen: false,
+            activeEnvironment: 0,
+            flightVelocity: new THREE.Vector3(),
+            speed: 0
+        };
+
+        // UI Elements
+        const hudContainer = document.getElementById('hud-container');
+        const startOverlay = document.getElementById('start-overlay');
+        const btnDive = document.getElementById('btn-dive');
+        const lucidityBar = document.getElementById('lucidity-bar');
+        const lucidPercentage = document.getElementById('lucid-percentage');
+        const lucidStatusText = document.getElementById('lucid-status-text');
+        const centerMessage = document.getElementById('center-message');
+        const msgTitle = document.getElementById('msg-title');
+        const msgDesc = document.getElementById('msg-desc');
+        const msgPrompt = document.getElementById('msg-prompt');
+        const crosshair = document.getElementById('crosshair');
+
+        /* -------------------------------------------------------------
+         * 4. WORLD ELEMENTS (Limbo Room vs Lucid Universe)
+         * ------------------------------------------------------------- */
+        const limboGroup = new THREE.Group();
+        scene.add(limboGroup);
+
+        const lucidCosmosGroup = new THREE.Group();
+        lucidCosmosGroup.visible = false;
+        scene.add(lucidCosmosGroup);
+
+        // --- A. LIMBO ROOM (初期の不安定な部屋) ---
+        const roomSize = 8;
+        const roomGeo = new THREE.BoxGeometry(roomSize, roomSize, roomSize);
+        const roomMat = new THREE.MeshStandardMaterial({
+            color: 0x1e1b4b,
+            side: THREE.BackSide,
+            roughness: 0.8,
+            metalness: 0.1,
+            wireframe: false
+        });
+        const roomMesh = new THREE.Mesh(roomGeo, roomMat);
+        roomMesh.position.y = roomSize / 2;
+        limboGroup.add(roomMesh);
+
+        // Room grid lines to show distortion
+        const roomWire = new THREE.LineSegments(
+            new THREE.WireframeGeometry(roomGeo),
+            new THREE.LineBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.3 })
+        );
+        roomWire.position.y = roomSize / 2;
+        limboGroup.add(roomWire);
+
+        // Melting/Spinning Crazy Clock
+        const clockGroup = new THREE.Group();
+        clockGroup.position.set(0, 2.2, -roomSize / 2 + 0.1);
+        const clockFace = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.8, 0.8, 0.05, 32),
+            new THREE.MeshStandardMaterial({ color: 0xe0e7ff, roughness: 0.2, metalness: 0.8 })
+        );
+        clockFace.rotation.x = Math.PI / 2;
+        clockGroup.add(clockFace);
+
+        // Clock Hand (Rapid crazy spinning in dreams)
+        const clockHandMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+        const clockHand = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.6, 0.02), clockHandMat);
+        clockHand.position.z = 0.04;
+        clockHand.position.y = 0.25;
+        const clockPivot = new THREE.Group();
+        clockPivot.position.z = 0.05;
+        clockPivot.add(clockHand);
+        clockGroup.add(clockPivot);
+        limboGroup.add(clockGroup);
+
+        // --- B. REALITY CHECK HAND (夢の手: 6本指 & ホログラムシェーダー) ---
+        const handRig = new THREE.Group();
+        playerRig.add(handRig);
+        handRig.position.set(0, -0.4, -0.6); // Default slightly lowered
+        handRig.visible = false;
+
+        // Construct a stylized 6-fingered glowing dream hand
+        const handMaterial = new THREE.MeshPhysicalMaterial({
+            color: 0x38bdf8,
+            emissive: 0x6366f1,
+            emissiveIntensity: 0.6,
+            roughness: 0.1,
+            transmission: 0.7, // Semi-transparent dreamlike
+            thickness: 0.5,
+            wireframe: true
+        });
+
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.03), handMaterial);
+        handRig.add(palm);
+
+        const fingers = [];
+        const fingerCount = 6; // Impossible 6 fingers in lucid dreaming!
+        for (let i = 0; i < fingerCount; i++) {
+            const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 8), handMaterial);
+            const xOffset = -0.06 + (i / (fingerCount - 1)) * 0.12;
+            finger.position.set(xOffset, 0.14, 0);
+            finger.rotation.z = -(xOffset * 1.5);
+            handRig.add(finger);
+            fingers.push(finger);
+        }
+
+        // --- C. LUCID COSMOS (覚醒後の大宇宙) ---
+        // 1. Starfield
+        const starCount = 6000;
+        const starGeo = new THREE.BufferGeometry();
+        const starPositions = new Float32Array(starCount * 3);
+        const starColors = new Float32Array(starCount * 3);
+
+        for (let i = 0; i < starCount * 3; i += 3) {
+            const r = 150 + Math.random() * 250;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(Math.random() * 2 - 1);
+            starPositions[i] = r * Math.sin(phi) * Math.cos(theta);
+            starPositions[i + 1] = r * Math.sin(phi) * Math.sin(theta);
+            starPositions[i + 2] = r * Math.cos(phi);
+
+            // Shimmering cyan/magenta/white colors
+            const col = new THREE.Color().setHSL(0.55 + Math.random() * 0.35, 0.8, 0.8);
+            starColors[i] = col.r;
+            starColors[i + 1] = col.g;
+            starColors[i + 2] = col.b;
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+        const starMat = new THREE.PointsMaterial({
+            size: 1.6,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.9,
+            blending: THREE.AdditiveBlending
+        });
+        const starField = new THREE.Points(starGeo, starMat);
+        lucidCosmosGroup.add(starField);
+
+        // 2. Giant Floating Monoliths & Crystals (Interactive Targets for Telekinesis)
+        const interactableObjects = [];
+        const crystalGeo = new THREE.OctahedronGeometry(1.5, 0);
+        const crystalMat = new THREE.MeshPhysicalMaterial({
+            color: 0x818cf8,
+            emissive: 0x4f46e5,
+            emissiveIntensity: 0.5,
+            roughness: 0.1,
+            metalness: 0.2,
+            transmission: 0.6,
+            ior: 1.5
+        });
+
+        for (let i = 0; i < 30; i++) {
+            const mesh = new THREE.Mesh(crystalGeo, crystalMat.clone());
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 15 + Math.random() * 70;
+            const height = -10 + Math.random() * 40;
+            mesh.position.set(Math.cos(angle) * dist, height, Math.sin(angle) * dist);
+            const scale = 0.8 + Math.random() * 2.5;
+            mesh.scale.set(scale, scale * (1.5 + Math.random()), scale);
+            mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+            
+            // Physics / velocity properties for telekinesis
+            mesh.userData = {
+                rotSpeed: {
+                    x: (Math.random() - 0.5) * 0.02,
+                    y: (Math.random() - 0.5) * 0.02
+                },
+                originalPos: mesh.position.clone(),
+                isHeld: false,
+                velocity: new THREE.Vector3()
+            };
+            lucidCosmosGroup.add(mesh);
+            interactableObjects.push(mesh);
+        }
+
+        // 3. Floating Rings / Torus Portals
+        const ringGeo = new THREE.TorusGeometry(8, 0.4, 16, 64);
+        const ringMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x0284c7,
+            emissiveIntensity: 1.0,
+            roughness: 0.3,
+            metalness: 0.9
+        });
+        const ring1 = new THREE.Mesh(ringGeo, ringMat);
+        ring1.position.set(0, 15, -40);
+        lucidCosmosGroup.add(ring1);
+
+        const ring2 = ring1.clone();
+        ring2.position.set(30, 25, -60);
+        ring2.rotation.x = Math.PI / 3;
+        lucidCosmosGroup.add(ring2);
+
+        // 4. Floating Lucid Whale (巨大な光のクジラ)
+        const whaleGroup = new THREE.Group();
+        const whaleBodyGeo = new THREE.ConeGeometry(3, 14, 16);
+        whaleBodyGeo.rotateX(Math.PI / 2);
+        const whaleMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x6366f1,
+            emissiveIntensity: 0.7,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.75
+        });
+        const whaleBody = new THREE.Mesh(whaleBodyGeo, whaleMat);
+        whaleGroup.add(whaleBody);
+
+        // Whale Fins
+        const finGeo = new THREE.BoxGeometry(7, 0.2, 2.5);
+        const finMesh = new THREE.Mesh(finGeo, whaleMat);
+        finMesh.position.set(0, 0, 1);
+        whaleGroup.add(finMesh);
+        whaleGroup.position.set(-20, 25, -50);
+        lucidCosmosGroup.add(whaleGroup);
+
+        // 5. Cloud Ocean (雲海)
+        const cloudGroup = new THREE.Group();
+        const cloudGeo = new THREE.PlaneGeometry(300, 300, 32, 32);
+        const cloudMat = new THREE.MeshStandardMaterial({
+            color: 0x312e81,
+            emissive: 0x1e1b4b,
+            roughness: 0.9,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.4
+        });
+        const cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
+        cloudMesh.rotation.x = -Math.PI / 2;
+        cloudMesh.position.y = -20;
+        cloudGroup.add(cloudMesh);
+        lucidCosmosGroup.add(cloudGroup);
+
+        // 6. Floating 3D HUD for VR & Desktop
+        const hudCanvas = document.createElement('canvas');
+        hudCanvas.width = 512;
+        hudCanvas.height = 256;
+        const hudCtx = hudCanvas.getContext('2d');
+        const hudTexture = new THREE.CanvasTexture(hudCanvas);
+        const hud3DMat = new THREE.MeshBasicMaterial({
+            map: hudTexture,
+            transparent: true,
+            opacity: 0.9,
+            depthTest: false
+        });
+        const hud3DPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.35), hud3DMat);
+        hud3DPlane.position.set(0, -0.28, -0.9);
+        camera.add(hud3DPlane);
+
+        function update3DHUD() {
+            hudCtx.clearRect(0, 0, 512, 256);
+            hudCtx.fillStyle = 'rgba(10, 15, 30, 0.85)';
+            if (hudCtx.roundRect) {
+                hudCtx.roundRect(10, 10, 492, 236, 16);
+            } else {
+                hudCtx.rect(10, 10, 492, 236);
+            }
+            hudCtx.fill();
+            hudCtx.strokeStyle = 'rgba(129, 140, 248, 0.7)';
+            hudCtx.lineWidth = 4;
+            hudCtx.stroke();
+
+            hudCtx.fillStyle = '#ffffff';
+            hudCtx.font = 'bold 26px sans-serif';
+            hudCtx.fillText(STATE.isAwakened ? '✨ LUCID AWAKENED' : '💤 UNCONSCIOUS DREAM', 30, 52);
+
+            hudCtx.fillStyle = '#94a3b8';
+            hudCtx.font = '20px sans-serif';
+            hudCtx.fillText(`覚醒度: ${Math.round(STATE.lucidity)}%`, 30, 92);
+
+            hudCtx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+            hudCtx.fillRect(30, 106, 452, 12);
+            hudCtx.fillStyle = '#38bdf8';
+            hudCtx.fillRect(30, 106, 452 * (STATE.lucidity / 100), 12);
+
+            hudCtx.fillStyle = '#e0e7ff';
+            hudCtx.font = 'bold 22px sans-serif';
+            let pName = '🕊️ 浮遊飛行';
+            if (STATE.currentPower === 'telekinesis') pName = '🌀 念力・現実改変';
+            if (STATE.currentPower === 'genesis') pName = '✨ 夢の創造';
+            if (STATE.currentPower === 'shift') pName = '🌌 世界変容';
+            hudCtx.fillText(`能力: ${pName}`, 30, 158);
+
+            hudCtx.fillStyle = '#a5b4fc';
+            hudCtx.font = '18px sans-serif';
+            if (!STATE.isAwakened) {
+                hudCtx.fillText('手を見る / [C] で現実確認を行え', 30, 204);
+            } else {
+                hudCtx.fillText('[Space/Trigger] 飛行 / [Click] アクション', 30, 204);
+            }
+            hudTexture.needsUpdate = true;
+        }
+
+        // 7. Ambient Dream Motes
+        const moteCount = 250;
+        const moteGeo = new THREE.BufferGeometry();
+        const motePos = new Float32Array(moteCount * 3);
+        for (let i = 0; i < moteCount * 3; i += 3) {
+            motePos[i] = (Math.random() - 0.5) * 20;
+            motePos[i+1] = (Math.random() - 0.5) * 15;
+            motePos[i+2] = (Math.random() - 0.5) * 20;
+        }
+        moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+        const moteMat = new THREE.PointsMaterial({
+            size: 0.15,
+            color: 0x67e8f9,
+            transparent: true,
+            opacity: 0.75,
+            blending: THREE.AdditiveBlending
+        });
+        const dreamMotes = new THREE.Points(moteGeo, moteMat);
+        playerRig.add(dreamMotes);
+
+        // Dynamic Created Objects Container
+        const spawnedGroup = new THREE.Group();
+        lucidCosmosGroup.add(spawnedGroup);
+
+        // Room Fragments for Shattering Animation
+        const fragmentGroup = new THREE.Group();
+        scene.add(fragmentGroup);
+        const fragmentMeshes = [];
+
+        function createRoomFragments() {
+            const fragCount = 80;
+            const fragGeo = new THREE.TetrahedronGeometry(0.6, 0);
+            const fragMat = new THREE.MeshStandardMaterial({
+                color: 0x818cf8,
+                emissive: 0x6366f1,
+                emissiveIntensity: 0.8,
+                roughness: 0.2
+            });
+
+            for (let i = 0; i < fragCount; i++) {
+                const mesh = new THREE.Mesh(fragGeo, fragMat);
+                // Distribute on room boundary
+                mesh.position.set(
+                    (Math.random() - 0.5) * roomSize,
+                    Math.random() * roomSize,
+                    (Math.random() - 0.5) * roomSize
+                );
+                mesh.userData = {
+                    dir: mesh.position.clone().normalize().add(new THREE.Vector3(0, 0.5, 0)),
+                    speed: 10 + Math.random() * 25,
+                    rotSpeed: new THREE.Vector3(Math.random() * 5, Math.random() * 5, Math.random() * 5)
+                };
+                mesh.visible = false;
+                fragmentGroup.add(mesh);
+                fragmentMeshes.push(mesh);
+            }
+        }
+        createRoomFragments();
+
+        /* -------------------------------------------------------------
+         * 5. VR CONTROLLERS & RAYCASTING
+         * ------------------------------------------------------------- */
+        const controllerModelFactory = new XRControllerModelFactory();
+        const controllers = [];
+        const controllerGrips = [];
+
+        function buildControllerBeam() {
+            const geometry = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Vector3(0, 0, -10)
+            ]);
+            const material = new THREE.LineBasicMaterial({
+                color: 0xa855f7,
+                transparent: true,
+                opacity: 0.7,
+                linewidth: 3
+            });
+            return new THREE.Line(geometry, material);
+        }
+
+        for (let i = 0; i < 2; i++) {
+            const c = renderer.xr.getController(i);
+            scene.add(c);
+            controllers.push(c);
+
+            const beam = buildControllerBeam();
+            c.add(beam);
+
+            const grip = renderer.xr.getControllerGrip(i);
+            grip.add(controllerModelFactory.createControllerModel(grip));
+            scene.add(grip);
+            controllerGrips.push(grip);
+
+            // VR Controller Events
+            c.addEventListener('selectstart', () => onActionStart(c));
+            c.addEventListener('selectend', () => onActionEnd(c));
+            c.addEventListener('squeezestart', () => onSqueezeStart(c));
+            c.addEventListener('squeezeend', () => onSqueezeEnd(c));
+        }
+
+        /* -------------------------------------------------------------
+         * 6. INTERACTION & ABILITIES LOGIC
+         * ------------------------------------------------------------- */
+        const raycaster = new THREE.Raycaster();
+        const centerCoords = new THREE.Vector2(0, 0);
+        let hoveredObject = null;
+        let heldObject = null;
+        let isHolding = false;
+
+        function updateRaycasting() {
+            if (renderer.xr.isPresenting) {
+                // VR: Use controller 0 as pointer
+                const c = controllers[0];
+                const tempMatrix = new THREE.Matrix4();
+                tempMatrix.identity().extractRotation(c.matrixWorld);
+                raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld);
+                raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+            } else {
+                // Desktop: Center screen
+                raycaster.setFromCamera(centerCoords, camera);
+            }
+
+            // Check interactable monoliths / crystals
+            const intersects = raycaster.intersectObjects(interactableObjects);
+            if (intersects.length > 0) {
+                hoveredObject = intersects[0].object;
+                crosshair.classList.add('targeted');
+                hoveredObject.material.emissiveIntensity = 1.2;
+            } else {
+                if (hoveredObject && !heldObject) {
+                    hoveredObject.material.emissiveIntensity = 0.5;
+                }
+                hoveredObject = null;
+                crosshair.classList.remove('targeted');
+            }
+        }
+
+        function onActionStart(sourceController = null) {
+            if (!STATE.isAwakened) {
+                // If not awakened, clicking triggers reality check
+                triggerRealityCheckPulse();
+                return;
+            }
+
+            if (STATE.currentPower === 'telekinesis') {
+                if (hoveredObject) {
+                    heldObject = hoveredObject;
+                    isHolding = true;
+                    heldObject.userData.isHeld = true;
+                    audio.playTelekinesisSound(true);
+                }
+            } else if (STATE.currentPower === 'genesis') {
+                spawnDreamCrystal();
+            } else if (STATE.currentPower === 'shift') {
+                cycleEnvironment();
+            }
+        }
+
+        function onActionEnd(sourceController = null) {
+            if (isHolding && heldObject) {
+                // Throw held object forward!
+                audio.playTelekinesisSound(false);
+                const throwDir = new THREE.Vector3();
+                if (sourceController) {
+                    sourceController.getWorldDirection(throwDir);
+                    throwDir.negate();
+                } else {
+                    camera.getWorldDirection(throwDir);
+                }
+                heldObject.userData.velocity.copy(throwDir.multiplyScalar(35));
+                heldObject.userData.isHeld = false;
+                heldObject = null;
+                isHolding = false;
+                audio.playChime(1.5);
+            }
+        }
+
+        function onSqueezeStart() {
+            // VR Grip: Boost flight
+            STATE.speed = 1.0;
+        }
+        function onSqueezeEnd() {
+            STATE.speed = 0.0;
+        }
+
+        // Spawn a crystal in front of player
+        function spawnDreamCrystal() {
+            const geo = new THREE.IcosahedronGeometry(0.7 + Math.random() * 0.8, 0);
+            const mat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color().setHSL(Math.random(), 0.9, 0.6),
+                emissive: new THREE.Color().setHSL(Math.random(), 0.9, 0.4),
+                emissiveIntensity: 0.8,
+                roughness: 0.1,
+                metalness: 0.9
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+
+            const spawnPos = new THREE.Vector3();
+            camera.getWorldPosition(spawnPos);
+            const forward = new THREE.Vector3();
+            camera.getWorldDirection(forward);
+            mesh.position.copy(spawnPos).add(forward.multiplyScalar(4));
+
+            mesh.userData = {
+                rotSpeed: { x: 0.03, y: 0.04 },
+                originalPos: mesh.position.clone(),
+                isHeld: false,
+                velocity: forward.clone().multiplyScalar(5)
+            };
+
+            spawnedGroup.add(mesh);
+            interactableObjects.push(mesh);
+            audio.playChime(1.2);
+        }
+
+        // Environment shift (4 dream realms)
+        const ENV_SETTINGS = [
+            { name: '深淵の星雲 (Deep Nebula)', fog: 0x050818, light: 0xa78bfa, ground: 0x312e81 },
+            { name: '黄金の黄昏 (Golden Twilight)', fog: 0x3b1d11, light: 0xf59e0b, ground: 0x7c2d12 },
+            { name: '翠緑のエーテル (Emerald Dream)', fog: 0x022c22, light: 0x34d399, ground: 0x064e3b },
+            { name: 'サイバー・マトリックス (Cyber Lucid)', fog: 0x170326, light: 0xf43f5e, ground: 0x4c0519 }
+        ];
+
+        function cycleEnvironment() {
+            STATE.activeEnvironment = (STATE.activeEnvironment + 1) % ENV_SETTINGS.length;
+            const env = ENV_SETTINGS[STATE.activeEnvironment];
+            scene.fog.color.setHex(env.fog);
+            renderer.setClearColor(env.fog);
+            dirLight.color.setHex(env.light);
+            cloudMesh.material.color.setHex(env.ground);
+
+            msgTitle.textContent = env.name;
+            msgDesc.textContent = '世界の色彩とエーテルがあなたの意思で書き換わりました。';
+            msgPrompt.textContent = '環境シフト完了';
+            centerMessage.style.opacity = '1';
+            audio.playChime(0.8);
+            setTimeout(() => {
+                if (STATE.isAwakened) centerMessage.style.opacity = '0';
+            }, 2500);
+        }
+
+        /* -------------------------------------------------------------
+         * 7. LUCIDITY & AWAKENING EVENT
+         * ------------------------------------------------------------- */
+        let checkTimer = 0;
+        function triggerRealityCheckPulse() {
+            STATE.lucidity = Math.min(100, STATE.lucidity + 25);
+            updateLucidityUI();
+            audio.playHeartbeat();
+            audio.playRealityCheckSound();
+
+            // Hand glitching / vibrating
+            handRig.position.y = -0.15; // Raise hand to face!
+            handRig.visible = true;
+
+            if (STATE.lucidity >= 100 && !STATE.isAwakened) {
+                triggerLucidAwakening();
+            }
+        }
+
+        function updateLucidityUI() {
+            lucidityBar.style.width = STATE.lucidity + '%';
+            lucidPercentage.textContent = Math.round(STATE.lucidity) + '%';
+            if (STATE.lucidity < 50) {
+                lucidStatusText.textContent = '意識状態: 浅い夢 (Drowsy)';
+            } else if (STATE.lucidity < 100) {
+                lucidStatusText.textContent = '意識状態: 違和感・自覚の芽生え (Questioning)';
+            } else {
+                lucidStatusText.textContent = '意識状態: 完全覚醒 (LUCID AWAKENED)';
+                lucidStatusText.style.color = '#38bdf8';
+            }
+        }
+
+        function triggerLucidAwakening() {
+            STATE.isAwakened = true;
+            audio.playAwakeningBlast();
+
+            // Break Room
+            roomMesh.visible = false;
+            roomWire.visible = false;
+            clockGroup.visible = false;
+
+            // Explode Fragments
+            fragmentMeshes.forEach(mesh => {
+                mesh.visible = true;
+            });
+
+            // Show Infinite Cosmos
+            lucidCosmosGroup.visible = true;
+            scene.fog.density = 0.005;
+
+            // Update UI announcement
+            msgTitle.textContent = '✨ 覚醒完了：あなたは夢を見ている！ ✨';
+            msgDesc.textContent = '物理法則の束縛は消失しました。ここはあなたの無限の意識空間です。大空を飛び、現実を創り変えてください。';
+            msgPrompt.textContent = '[Space]長押し / 前進キーで大空へテイクオフ！';
+            centerMessage.style.opacity = '1';
+
+            setTimeout(() => {
+                centerMessage.style.opacity = '0';
+            }, 6000);
+        }
+
+        /* -------------------------------------------------------------
+         * 8. INPUT & CONTROLS (DESKTOP + VR)
+         * ------------------------------------------------------------- */
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            if (e.code === 'KeyC') {
+                STATE.isRealityChecking = true;
+                handRig.visible = true;
+                triggerRealityCheckPulse();
+            }
+            if (e.code === 'Digit1') setPower('fly');
+            if (e.code === 'Digit2') setPower('telekinesis');
+            if (e.code === 'Digit3') setPower('genesis');
+            if (e.code === 'Digit4') setPower('shift');
+            if (e.code === 'KeyF') toggleTimeFreeze();
+            if (e.code === 'KeyT') cycleEnvironment();
+            if (e.code === 'KeyK') {
+                // Instant Awakening / C2 test mode
+                STATE.lucidity = 100;
+                updateLucidityUI();
+                if (!STATE.isAwakened) triggerLucidAwakening();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+            if (e.code === 'KeyC') {
+                STATE.isRealityChecking = false;
+                handRig.position.y = -0.4;
+                if (!renderer.xr.isPresenting) handRig.visible = false;
+            }
+        });
+
+        // Mouse Look for Desktop
+        let isPointerLocked = false;
+        let pitch = 0;
+        let yaw = 0;
+
+        canvas.addEventListener('click', () => {
+            if (!STATE.isStarted) return;
+            if (!renderer.xr.isPresenting && !isPointerLocked) {
+                canvas.requestPointerLock();
+            } else {
+                onActionStart();
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (isHolding) onActionEnd();
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            isPointerLocked = (document.pointerLockElement === canvas);
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isPointerLocked || renderer.xr.isPresenting) return;
+            const sensitivity = 0.0022;
+            yaw -= e.movementX * sensitivity;
+            pitch -= e.movementY * sensitivity;
+            pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch));
+
+            playerRig.rotation.y = yaw;
+            camera.rotation.x = pitch;
+        });
+
+        function setPower(power) {
+            STATE.currentPower = power;
+            document.querySelectorAll('.power-btn').forEach(b => b.classList.remove('active'));
+            const activeBtn = document.getElementById(`btn-power-${power}`);
+            if (activeBtn) activeBtn.classList.add('active');
+            audio.playChime(1.0);
+        }
+
+        function toggleTimeFreeze() {
+            STATE.timeFrozen = !STATE.timeFrozen;
+            const btn = document.getElementById('btn-power-time');
+            if (STATE.timeFrozen) {
+                btn.classList.add('active');
+                msgTitle.textContent = '⏱️ 時間停止 (Time Freeze)';
+                msgDesc.textContent = '夢の中のすべての運動が凍結されました。';
+                centerMessage.style.opacity = '1';
+                audio.playRealityCheckSound();
+            } else {
+                btn.classList.remove('active');
+                msgTitle.textContent = '▶️ 時間再開 (Time Resumed)';
+                msgDesc.textContent = '世界の流れが戻りました。';
+                setTimeout(() => { if (STATE.isAwakened) centerMessage.style.opacity = '0'; }, 1500);
+            }
+            setTimeout(() => { if (STATE.isAwakened && !STATE.timeFrozen) centerMessage.style.opacity = '0'; }, 1800);
+        }
+
+        // Toolbar Buttons click
+        document.querySelectorAll('.power-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const power = btn.dataset.power;
+                if (power === 'time') toggleTimeFreeze();
+                else setPower(power);
+            });
+        });
+
+        // Start Experience Function
+        function startExperience(isC2Awakened = false) {
+            audio.init();
+            STATE.isStarted = true;
+            startOverlay.style.opacity = '0';
+            setTimeout(() => { startOverlay.style.display = 'none'; }, 500);
+
+            if (isC2Awakened) {
+                // Instant C2 Lucid Awakening
+                STATE.lucidity = 100;
+                updateLucidityUI();
+                triggerLucidAwakening();
+            } else {
+                // Heartbeat loop until awakened
+                const beatInterval = setInterval(() => {
+                    if (STATE.isAwakened) {
+                        clearInterval(beatInterval);
+                        return;
+                    }
+                    audio.playHeartbeat();
+                }, 2400);
+            }
+        }
+
+        btnDive.addEventListener('click', () => startExperience(false));
+
+        const btnC2 = document.getElementById('btn-c2-dive');
+        if (btnC2) {
+            btnC2.addEventListener('click', () => startExperience(true));
+        }
+
+        // Auto C2 test if URL contains ?c2=1 or ?test=1
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.has('c2') || urlParams.has('test')) {
+            window.addEventListener('load', () => {
+                setTimeout(() => {
+                    btnC2.click();
+                }, 300);
+            });
+        }
+
+        /* -------------------------------------------------------------
+         * 9. MAIN ANIMATION LOOP
+         * ------------------------------------------------------------- */
+        const clock = new THREE.Clock();
+
+        renderer.setAnimationLoop(() => {
+            const delta = Math.min(clock.getDelta(), 0.1);
+            const elapsedTime = clock.getElapsedTime();
+
+            if (!STATE.isStarted) {
+                renderer.render(scene, camera);
+                return;
+            }
+
+            // A. Clock Hand Crazy Spin in Limbo
+            if (!STATE.isAwakened) {
+                clockPivot.rotation.z -= delta * 15; // Spins unnaturally fast
+                // Floating room slight wobble
+                roomMesh.rotation.y = Math.sin(elapsedTime * 0.5) * 0.04;
+            }
+
+            // B. Room Fragment Burst Animation
+            if (STATE.isAwakened) {
+                fragmentMeshes.forEach(mesh => {
+                    mesh.position.addScaledVector(mesh.userData.dir, mesh.userData.speed * delta);
+                    mesh.rotation.x += mesh.userData.rotSpeed.x * delta;
+                    mesh.rotation.y += mesh.userData.rotSpeed.y * delta;
+                    mesh.scale.multiplyScalar(0.99); // slowly shrink away
+                });
+            }
+
+            // C. Reality Check Hand Animation (glitching and morphing)
+            if (handRig.visible) {
+                fingers.forEach((finger, i) => {
+                    finger.scale.y = 1.0 + Math.sin(elapsedTime * 8 + i) * 0.35; // Morphing finger length
+                    finger.position.z = Math.cos(elapsedTime * 6 + i) * 0.02;
+                });
+                palm.rotation.z = Math.sin(elapsedTime * 3) * 0.05;
+            }
+
+            // D. Physics & Interactables
+            if (!STATE.timeFrozen) {
+                // Whale Swimming movement
+                whaleGroup.position.x += Math.sin(elapsedTime * 0.4) * 0.08;
+                whaleGroup.position.y += Math.cos(elapsedTime * 0.6) * 0.04;
+                whaleGroup.rotation.y = Math.sin(elapsedTime * 0.3) * 0.2;
+                whaleBody.rotation.z = Math.sin(elapsedTime * 1.5) * 0.1; // tail swish
+
+                // Monoliths & Crystals
+                interactableObjects.forEach(obj => {
+                    if (obj.userData.isHeld) {
+                        // Smoothly pull towards player / hand
+                        const targetPos = new THREE.Vector3();
+                        if (renderer.xr.isPresenting) {
+                            controllers[0].getWorldPosition(targetPos);
+                            const dir = new THREE.Vector3();
+                            controllers[0].getWorldDirection(dir);
+                            targetPos.add(dir.multiplyScalar(-3));
+                        } else {
+                            camera.getWorldPosition(targetPos);
+                            const dir = new THREE.Vector3();
+                            camera.getWorldDirection(dir);
+                            targetPos.add(dir.multiplyScalar(4));
+                        }
+                        obj.position.lerp(targetPos, delta * 8);
+                        obj.rotation.x += 0.04;
+                        obj.rotation.y += 0.05;
+                    } else {
+                        // Free float or thrown
+                        if (obj.userData.velocity.lengthSq() > 0.01) {
+                            obj.position.addScaledVector(obj.userData.velocity, delta);
+                            obj.userData.velocity.multiplyScalar(0.97); // air friction
+                        }
+                        obj.rotation.x += obj.userData.rotSpeed.x;
+                        obj.rotation.y += obj.userData.rotSpeed.y;
+                    }
+                });
+
+                // Rings slow rotation
+                ring1.rotation.z += delta * 0.1;
+                ring2.rotation.y += delta * 0.15;
+
+                // Clouds wavy ripple
+                cloudMesh.position.y = -20 + Math.sin(elapsedTime * 0.5) * 1.5;
+            }
+
+            // E. Movement & Lucid Flight System
+            const moveDir = new THREE.Vector3();
+            let moveSpeed = STATE.isAwakened ? 16 : 4;
+            if (keys['ShiftLeft'] || keys['ShiftRight']) moveSpeed *= 2.5;
+
+            // Desktop Keyboard Movement
+            if (keys['KeyW']) moveDir.z -= 1;
+            if (keys['KeyS']) moveDir.z += 1;
+            if (keys['KeyA']) moveDir.x -= 1;
+            if (keys['KeyD']) moveDir.x += 1;
+            if (keys['Space']) moveDir.y += 1; // Float upwards
+            if (keys['KeyX']) moveDir.y -= 1; // Float downwards
+
+            // VR Smooth Locomotion & Flying Gesture
+            if (renderer.xr.isPresenting) {
+                const session = renderer.xr.getSession();
+                if (session && session.inputSources) {
+                    for (const source of session.inputSources) {
+                        if (source.gamepad && source.gamepad.axes) {
+                            const axes = source.gamepad.axes;
+                            // Thumbstick (axes 2 and 3)
+                            if (axes.length >= 4) {
+                                if (Math.abs(axes[2]) > 0.15) moveDir.x += axes[2];
+                                if (Math.abs(axes[3]) > 0.15) moveDir.z += axes[3];
+                            }
+                        }
+                    }
+                }
+                // Flight Gesture: If trigger pulled on controller 0, fly forward in controller's direction
+                if (STATE.speed > 0) {
+                    const cDir = new THREE.Vector3();
+                    controllers[0].getWorldDirection(cDir);
+                    playerRig.position.addScaledVector(cDir.negate(), moveSpeed * delta * 1.5);
+                }
+            }
+
+            if (moveDir.lengthSq() > 0) {
+                moveDir.normalize();
+                // Apply player's yaw
+                moveDir.applyEuler(new THREE.Euler(0, playerRig.rotation.y, 0));
+                playerRig.position.addScaledVector(moveDir, moveSpeed * delta);
+            }
+
+            // Calculate flight speed for sound effect
+            const currentSpeed = moveDir.length() * (keys['ShiftLeft'] ? 2.0 : 1.0);
+            audio.setFlightSpeed(currentSpeed);
+
+            // F. Raycasting & Interaction
+            updateRaycasting();
+
+            // G. 3D HUD Update (every 100ms)
+            if (!window.lastHudUpdate || elapsedTime - window.lastHudUpdate > 0.1) {
+                update3DHUD();
+                window.lastHudUpdate = elapsedTime;
+            }
+
+            // Render
+            renderer.render(scene, camera);
+        });
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
